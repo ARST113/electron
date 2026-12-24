@@ -111,8 +111,16 @@ export function fetchWithSession(
   r.on('response', (resp: IncomingMessage) => {
     if (locallyAborted) return;
     const headers = new Headers();
-    for (const [k, v] of Object.entries(resp.headers)) {
-      headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+    try {
+      for (const [k, v] of Object.entries(resp.headers)) {
+        headers.set(k, Array.isArray(v) ? v.join(', ') : v);
+      }
+    } catch (error) {
+      // This callback runs after fetchWithSession returns. Reject the fetch
+      // rather than letting an invalid response header escape the event handler.
+      p.reject(error as Error);
+      r.abort();
+      return;
     }
     const nullBodyStatus = [101, 204, 205, 304];
     const body =
